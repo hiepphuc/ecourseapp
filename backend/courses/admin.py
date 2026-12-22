@@ -1,5 +1,6 @@
 from django.contrib import admin
 from courses.models import Category, Course, Lesson, Tag
+from django.db.models import Count
 from django.utils.safestring import mark_safe
 from django.urls import path
 from django.template.response import TemplateResponse
@@ -28,8 +29,10 @@ class MyAdminSite(admin.AdminSite):
         ] + super().get_urls()
 
     def stats_view(self, request):
+        stats = Category.objects.annotate(count=Count('course__id')).values('id', 'name', 'count')
+
         return TemplateResponse(request, 'admin/stats.html', {
-            'stats': 'Hello...'
+            'stats': stats
         })
 
 admin_site = MyAdminSite()
