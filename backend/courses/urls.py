@@ -4,6 +4,7 @@ from rest_framework.routers import DefaultRouter
 
 r = DefaultRouter()
 r.register('categories', views.CategoryViewSet)
+r.register('courses', views.CourseViewSet)
 
 urlpatterns = [
     path('', include(r.urls))

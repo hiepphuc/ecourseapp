@@ -6,7 +6,7 @@ class CategorySerializer(serializers.ModelSerializer):
         model = Category
         fields = '__all__'
 
-# class CourseSerializer(serializers.ModelSerializer):
-#      class Meta:
-#         model = Course
-#         fields = ['id', 'subject', 'image', 'created_date', 'image', 'category_id']
+class CourseSerializer(serializers.ModelSerializer):
+     class Meta:
+        model = Course
+        fields = ['id', 'subject', 'image', 'created_date', 'category_id']
