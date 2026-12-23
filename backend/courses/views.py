@@ -28,7 +28,7 @@ class CourseViewSet(viewsets.ViewSet, generics.ListAPIView):
 
     @action(methods=['get'], url_path='lessons', detail=True)
     def get_lessons(self, request, pk):
-        lesssons = self.get_object().lesson_set.filter(active=True)
+        lessons = self.get_object().lesson_set.filter(active=True)
 
-        return Response(serializers.LessonSerializer(lesssons, many=True).data)
+        return Response(serializers.LessonSerializer(lessons, many=True).data)
         

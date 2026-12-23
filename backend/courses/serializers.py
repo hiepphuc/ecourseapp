@@ -14,5 +14,5 @@ class CourseSerializer(serializers.ModelSerializer):
 class LessonSerializer(serializers.ModelSerializer):
     class Meta:
         model = Lesson
-        fields = ['id', 'subject', 'created_date', 'updated_date', 'image', 'tags']
+        fields = ['id', 'subject', 'created_date', 'updated_date', 'image']
 
