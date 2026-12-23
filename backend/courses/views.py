@@ -1,7 +1,7 @@
 from rest_framework import viewsets, generics
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from courses.models import Category, Course
+from courses.models import Category, Course, Lesson
 from courses import serializers, paginators
 
 class CategoryViewSet(viewsets.ViewSet, generics.ListAPIView):
@@ -31,4 +31,8 @@ class CourseViewSet(viewsets.ViewSet, generics.ListAPIView):
         lessons = self.get_object().lesson_set.filter(active=True)
 
         return Response(serializers.LessonSerializer(lessons, many=True).data)
-        
+
+class LessonViewSet(viewsets.ViewSet, generics.RetrieveAPIView):
+    queryset = Lesson.objects.prefetch_related('tags').filter(active=True)
+    serializer_class = serializers.LessonDetailsSerializer
+
