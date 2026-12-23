@@ -1,5 +1,6 @@
 from rest_framework import viewsets, generics
 from rest_framework.decorators import action
+from rest_framework.response import Response
 from courses.models import Category, Course
 from courses import serializers, paginators
 
@@ -24,3 +25,10 @@ class CourseViewSet(viewsets.ViewSet, generics.ListAPIView):
             query = query.filter(category_id=category_id)
 
         return query
+
+    @action(methods=['get'], url_path='lessons', detail=True)
+    def get_lessons(self, request, pk):
+        lesssons = self.get_object().lesson_set.filter(active=True)
+
+        return Response(serializers.LessonSerializer(lesssons, many=True).data)
+        
