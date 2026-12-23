@@ -1,6 +1,10 @@
 from django.urls import path, include
 from courses import views
+from rest_framework.routers import DefaultRouter
+
+r = DefaultRouter()
+r.register('categories', views.CategoryViewSet)
 
 urlpatterns = [
-    path('', views.index, name='home')
+    path('', include(r.urls))
 ]
