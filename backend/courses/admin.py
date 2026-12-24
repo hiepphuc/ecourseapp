@@ -1,5 +1,5 @@
 from django.contrib import admin
-from courses.models import Category, Course, Lesson, Tag
+from courses.models import Category, Course, Lesson, Comment, Tag
 from django.db.models import Count
 from django.utils.safestring import mark_safe
 from django.urls import path
@@ -41,3 +41,4 @@ admin_site.register(Category)
 admin_site.register(Course)
 admin_site.register(Lesson, LessonAdmin)
 admin_site.register(Tag)
+admin_site.register(Comment)

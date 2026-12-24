@@ -9,7 +9,7 @@ from django.db import transaction
 from django.utils import timezone
 from PIL import Image, ImageDraw, ImageFont
 
-from courses.models import Category, Course, Lesson, Tag
+from courses.models import Category, Comment, Course, Lesson, Like, Tag
 
 ALL_TAGS = [
     "python",
@@ -32,16 +32,53 @@ ALL_TAGS = [
     "project-based",
 ]
 
+# Phần tử đầu tiên là giảng viên (dùng để trả lời câu hỏi trong Comment)
 SAMPLE_USERS = [
     ("giangvien01", "gv01@ecourse.local", "Minh", "Nguyen"),
     ("hocvien01", "hv01@ecourse.local", "An", "Tran"),
     ("hocvien02", "hv02@ecourse.local", "Binh", "Le"),
     ("hocvien03", "hv03@ecourse.local", "Chi", "Pham"),
     ("hocvien04", "hv04@ecourse.local", "Duy", "Hoang"),
+    ("hocvien05", "hv05@ecourse.local", "Giang", "Vu"),
+    ("hocvien06", "hv06@ecourse.local", "Huy", "Dang"),
+    ("hocvien07", "hv07@ecourse.local", "Khanh", "Bui"),
+    ("hocvien08", "hv08@ecourse.local", "Linh", "Do"),
 ]
 
 # Mật khẩu chỉ dùng cho dữ liệu mẫu ở môi trường local/dev
 DEV_USER_PASSWORD = "DevPass@123"
+
+STUDENT_FEEDBACK_COMMENTS = [
+    "Bài \"{lesson}\" giải thích rất dễ hiểu, ví dụ bám sát thực tế.",
+    "Phần hướng dẫn từng bước rất rõ ràng, mình đã chạy thử thành công trên máy.",
+    "Cảm ơn giảng viên, nhờ bài này mình hiểu rõ luồng xử lý hơn nhiều.",
+    "Tốc độ giảng vừa phải, nội dung trọng tâm và dễ ghi chú lại để ôn tập.",
+    "Mình thích phần bài tập thực hành cuối bài \"{lesson}\", rất hữu ích.",
+    "Kiến thức này áp dụng ngay vào đồ án môn học của mình được luôn.",
+    "Nên xem kỹ lại phần ví dụ minh họa ở mục 2 là làm được bài tập khá nhanh.",
+    "Nội dung súc tích, không lan man. Đã lưu lại để xem lại khi cần.",
+]
+
+STUDENT_QA_PAIRS = [
+    (
+        "Cho em hỏi phần \"{lesson}\" nếu làm trên Windows có cần lưu ý khác khi cấu hình môi trường không ạ?",
+        "Về nguyên lý thì giống nhau, bạn chỉ cần chú ý đường dẫn file dùng dấu gạch chéo đúng và kích hoạt virtualenv trước khi chạy lệnh nhé.",
+    ),
+    (
+        "Em làm theo bài \"{lesson}\" thì bị lỗi khi chạy thử, nên kiểm tra từ bước nào trước ạ?",
+        "Bạn kiểm tra theo thứ tự: thông báo lỗi dòng cuối trong terminal, phiên bản thư viện đã cài và tên biến/khóa cấu hình xem có sai chính tả không nhé.",
+    ),
+    (
+        "Phần bài tập của \"{lesson}\" có thể mở rộng thêm tính năng riêng để nộp không giảng viên?",
+        "Được nhé, miễn là bạn hoàn thành đầy đủ yêu cầu cốt lõi của bài và ghi chú rõ phần mở rộng để dễ kiểm tra.",
+    ),
+    (
+        "Trước khi học sang bài tiếp theo thì có cần thuộc hết cú pháp trong \"{lesson}\" không ạ?",
+        "Không cần học thuộc lòng đâu, bạn chỉ cần hiểu rõ bản chất và tự thực hành lại được ví dụ chính là đủ vững để đi tiếp.",
+    ),
+]
+
+HIDDEN_COMMENT_TEXT = "Nội dung bình luận đang tạm ẩn để kiểm duyệt lại."
 
 SEED_CATALOG = [
     {
@@ -300,28 +337,157 @@ def build_lesson_content(course_subject: str, lesson_title: str, idx: int, total
     )
 
 
+def seed_lesson_interactions(
+    lesson: Lesson,
+    course_global_idx: int,
+    l_idx: int,
+    lesson_created_at,
+    now,
+    instructor,
+    student_users: list,
+    counts: dict,
+):
+    # Bộ sinh ngẫu nhiên cố định theo từng bài để chạy lại không tạo trùng dữ liệu
+    rng = random.Random(course_global_idx * 1000 + l_idx)
+
+    max_time = now - timedelta(minutes=5)
+    base_time = min(lesson_created_at, max_time)
+    span_seconds = max(0, int((max_time - base_time).total_seconds()))
+
+    # 1. Seed Like (tuân thủ unique_together = ('lesson', 'user'))
+    # Số lượt thích giảm dần từ bài đầu khóa đến bài cuối khóa
+    max_students = len(student_users)
+    base_likes = max(1, max_students - (l_idx - 1))
+    like_count = rng.randint(max(1, base_likes - 2), min(max_students, base_likes))
+    liked_users = rng.sample(student_users, like_count)
+
+    for user in liked_users:
+        # ~12% lượt thích để active=False (giả lập người dùng bỏ thích)
+        like_active = rng.random() > 0.12
+        like, lk_created = Like.objects.get_or_create(
+            lesson=lesson,
+            user=user,
+            defaults={"active": like_active},
+        )
+        if lk_created:
+            counts["likes_created"] += 1
+            lk_time = base_time + timedelta(
+                seconds=rng.randint(0, span_seconds) if span_seconds > 0 else 0
+            )
+            lk_updated = (
+                lk_time
+                if like_active
+                else min(lk_time + timedelta(seconds=rng.randint(60, 72 * 3600)), now)
+            )
+            Like.objects.filter(pk=like.pk).update(
+                created_date=lk_time,
+                updated_date=lk_updated,
+            )
+
+    # 2. Seed Comment (feedback + hỏi/đáp với giảng viên + bình luận ẩn)
+    feedback_count = rng.randint(1, 2)
+    picked_students = rng.sample(student_users, feedback_count + 2)
+    feedback_templates = rng.sample(STUDENT_FEEDBACK_COMMENTS, feedback_count)
+
+    for user, template in zip(picked_students[:feedback_count], feedback_templates):
+        content = template.format(lesson=lesson.subject)[:255]
+        comment, cm_created = Comment.objects.get_or_create(
+            lesson=lesson,
+            user=user,
+            content=content,
+            defaults={"active": True},
+        )
+        if cm_created:
+            counts["comments_created"] += 1
+            cm_time = base_time + timedelta(
+                seconds=rng.randint(0, span_seconds) if span_seconds > 0 else 0
+            )
+            Comment.objects.filter(pk=comment.pk).update(
+                created_date=cm_time,
+                updated_date=cm_time,
+            )
+
+    # ~70% bài active có thêm 1 câu hỏi từ học viên và câu trả lời từ giảng viên
+    if rng.random() < 0.70:
+        q_template, answer_text = rng.choice(STUDENT_QA_PAIRS)
+        question_text = q_template.format(lesson=lesson.subject)[:255]
+        answer_text = answer_text[:255]
+        asker = picked_students[feedback_count]
+
+        q_offset = (
+            rng.randint(0, int(span_seconds * 0.75)) if span_seconds > 0 else 0
+        )
+        q_time = base_time + timedelta(seconds=q_offset)
+
+        q_comment, q_created = Comment.objects.get_or_create(
+            lesson=lesson,
+            user=asker,
+            content=question_text,
+            defaults={"active": True},
+        )
+        if q_created:
+            counts["comments_created"] += 1
+            Comment.objects.filter(pk=q_comment.pk).update(
+                created_date=q_time,
+                updated_date=q_time,
+            )
+
+        a_comment, a_created = Comment.objects.get_or_create(
+            lesson=lesson,
+            user=instructor,
+            content=answer_text,
+            defaults={"active": True},
+        )
+        if a_created:
+            counts["comments_created"] += 1
+            a_time = min(q_time + timedelta(seconds=rng.randint(1800, 48 * 3600)), max_time)
+            Comment.objects.filter(pk=a_comment.pk).update(
+                created_date=a_time,
+                updated_date=a_time,
+            )
+
+    # ~15% bài active có 1 bình luận bị ẩn (active=False) để test lọc kiểm duyệt
+    if rng.random() < 0.15:
+        hidden_user = picked_students[feedback_count + 1]
+        h_comment, h_created = Comment.objects.get_or_create(
+            lesson=lesson,
+            user=hidden_user,
+            content=HIDDEN_COMMENT_TEXT[:255],
+            defaults={"active": False},
+        )
+        if h_created:
+            counts["comments_created"] += 1
+            h_time = base_time + timedelta(
+                seconds=rng.randint(0, span_seconds) if span_seconds > 0 else 0
+            )
+            h_updated = min(h_time + timedelta(seconds=rng.randint(300, 24 * 3600)), now)
+            Comment.objects.filter(pk=h_comment.pk).update(
+                created_date=h_time,
+                updated_date=h_updated,
+            )
+
+
 class Command(BaseCommand):
-    help = "Chèn dữ liệu mẫu hợp lý cho Category, Tag, Course, Lesson và User."
+    help = "Chèn dữ liệu mẫu cho Category, Tag, Course, Lesson, User, Comment và Like."
 
     def add_arguments(self, parser):
         parser.add_argument(
             "--reset",
             action="store_true",
-            help="Xóa toàn bộ Category, Course, Lesson, Tag (và ảnh seed_*) rồi tạo lại từ đầu. Không xóa User.",
+            help="Xóa Like, Comment, Lesson, Course, Category, Tag (và ảnh seed_*) rồi tạo lại. Không xóa User.",
         )
 
     def handle(self, *args, **options):
-        random.seed(42)
-
         if options["reset"]:
-            self.stdout.write(self.style.WARNING("Đang xóa dữ liệu khóa học cũ..."))
-            # Xóa file ảnh seed_* trước khi xóa record DB
+            self.stdout.write(self.style.WARNING("Đang xóa dữ liệu khóa học và tương tác cũ..."))
             for model in (Lesson, Course):
                 for obj in model.objects.exclude(image="").only("id", "image"):
                     if "seed_" in obj.image.name:
                         obj.image.delete(save=False)
 
-            # Xóa theo đúng thứ tự do Course.category dùng on_delete=PROTECT
+            # Xóa theo đúng thứ tự ràng buộc khóa ngoại (Course.category dùng PROTECT)
+            Like.objects.all().delete()
+            Comment.objects.all().delete()
             Lesson.objects.all().delete()
             Course.objects.all().delete()
             Category.objects.all().delete()
@@ -334,11 +500,14 @@ class Command(BaseCommand):
             "tags_created": 0,
             "courses_created": 0,
             "lessons_created": 0,
+            "comments_created": 0,
+            "likes_created": 0,
         }
 
         with transaction.atomic():
             # 1. Tạo User mẫu (không đụng đến superuser)
             User = get_user_model()
+            users_map = {}
             for username, email, first_name, last_name in SAMPLE_USERS:
                 user, created = User.objects.get_or_create(
                     username=username,
@@ -354,6 +523,10 @@ class Command(BaseCommand):
                     user.set_password(DEV_USER_PASSWORD)
                     user.save(update_fields=["password"])
                     counts["users_created"] += 1
+                users_map[username] = user
+
+            instructor = users_map[SAMPLE_USERS[0][0]]
+            student_users = [users_map[u[0]] for u in SAMPLE_USERS[1:]]
 
             # 2. Tạo Tag
             tags_map = {}
@@ -363,7 +536,7 @@ class Command(BaseCommand):
                 if created:
                     counts["tags_created"] += 1
 
-            # 3. Tạo Category -> Course -> Lesson
+            # 3. Tạo Category -> Course -> Lesson -> Comment & Like
             course_global_idx = 0
             for cat_data in SEED_CATALOG:
                 category, cat_created = Category.objects.get_or_create(name=cat_data["name"])
@@ -375,6 +548,8 @@ class Command(BaseCommand):
 
                 for c_data in cat_data["courses"]:
                     course_global_idx += 1
+                    rng_meta = random.Random(course_global_idx * 100)
+
                     course, c_created = Course.objects.get_or_create(
                         subject=c_data["subject"],
                         category=category,
@@ -389,7 +564,7 @@ class Command(BaseCommand):
                         Course.objects.filter(pk=course.pk).update(
                             created_date=course_created_at,
                             updated_date=min(
-                                course_created_at + timedelta(days=random.randint(0, 3)),
+                                course_created_at + timedelta(days=rng_meta.randint(0, 3)),
                                 now,
                             ),
                         )
@@ -419,8 +594,6 @@ class Command(BaseCommand):
                     total_lessons = len(lessons_list)
 
                     for l_idx, lesson_title in enumerate(lessons_list, start=1):
-                        # Nếu khóa học inactive -> toàn bộ bài học inactive
-                        # Nếu khóa học active và dài >= 6 bài -> để bài cuối làm bản nháp (inactive)
                         if not c_data["active"]:
                             lesson_active = False
                         elif total_lessons >= 6 and l_idx == total_lessons:
@@ -442,7 +615,6 @@ class Command(BaseCommand):
                         if l_created:
                             counts["lessons_created"] += 1
 
-                            # Gắn tag công nghệ + tag cấp độ hợp lý theo vị trí bài học
                             tag_names = list(c_data["tags"])
                             if l_idx <= 2:
                                 tag_names.append("beginner")
@@ -463,9 +635,14 @@ class Command(BaseCommand):
                             Lesson.objects.filter(pk=lesson.pk).update(
                                 created_date=lesson_created_at,
                                 updated_date=min(
-                                    lesson_created_at + timedelta(days=random.randint(0, 2)),
+                                    lesson_created_at + timedelta(days=rng_meta.randint(0, 2)),
                                     now,
                                 ),
+                            )
+                        else:
+                            lesson_created_at = lesson.created_date or min(
+                                course_created_at + timedelta(days=l_idx * 4),
+                                now - timedelta(hours=1),
                             )
 
                         if (
@@ -485,6 +662,19 @@ class Command(BaseCommand):
                                 save=True,
                             )
 
+                        # Chỉ tạo Comment và Like cho bài học đang hoạt động
+                        if lesson.active:
+                            seed_lesson_interactions(
+                                lesson=lesson,
+                                course_global_idx=course_global_idx,
+                                l_idx=l_idx,
+                                lesson_created_at=lesson_created_at,
+                                now=now,
+                                instructor=instructor,
+                                student_users=student_users,
+                                counts=counts,
+                            )
+
         self.stdout.write(
             self.style.SUCCESS(
                 "Hoàn tất seed dữ liệu mới: "
@@ -492,7 +682,9 @@ class Command(BaseCommand):
                 f"{counts['categories_created']} category, "
                 f"{counts['tags_created']} tag, "
                 f"{counts['courses_created']} course, "
-                f"{counts['lessons_created']} lesson."
+                f"{counts['lessons_created']} lesson, "
+                f"{counts['comments_created']} comment, "
+                f"{counts['likes_created']} like."
             )
         )
         self.stdout.write(
@@ -501,5 +693,7 @@ class Command(BaseCommand):
             f"Tag: {Tag.objects.count()} | "
             f"Course: {Course.objects.count()} | "
             f"Lesson: {Lesson.objects.count()} | "
-            f"User: {get_user_model().objects.count()}"
+            f"User: {get_user_model().objects.count()} | "
+            f"Comment (active/total): {Comment.objects.filter(active=True).count()}/{Comment.objects.count()} | "
+            f"Like (active/total): {Like.objects.filter(active=True).count()}/{Like.objects.count()}"
         )
