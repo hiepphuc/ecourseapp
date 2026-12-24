@@ -1,4 +1,4 @@
-from courses.models import Category, Course, Lesson, Tag
+from courses.models import Category, Course, Lesson, Tag, Comment, User
 from rest_framework import serializers
 
 class CategorySerializer(serializers.ModelSerializer):
@@ -38,6 +38,23 @@ class LessonDetailsSerializer(LessonSerializer):
         data = super().to_representation(instance)
         data['tags'] = TagSerializer(instance.tags, many=True).data
 
-
         return data
 
+class UserSerializer(serializers.ModelSerializer):
+
+    class Meta:
+        model = User
+        fields = ['id', 'first_name', 'last_name','username']
+
+class CommentSerializer(serializers.ModelSerializer):
+    user = UserSerializer(read_only=True)
+
+    class Meta:
+        model = Comment
+        fields = ['id', 'content', 'created_date', 'user']
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        data['user'] = UserSerializer(instance.user).data
+
+        return data
