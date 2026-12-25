@@ -8,6 +8,7 @@ class CategoryViewSet(viewsets.ViewSet, generics.ListAPIView):
     queryset = Category.objects.filter(active=True)
     serializer_class = serializers.CategorySerializer
 
+
 class CourseViewSet(viewsets.ViewSet, generics.ListAPIView):
     queryset = Course.objects.filter(active=True)
     serializer_class = serializers.CourseSerializer
@@ -32,6 +33,7 @@ class CourseViewSet(viewsets.ViewSet, generics.ListAPIView):
 
         return Response(serializers.LessonSerializer(lessons, many=True).data)
 
+
 class LessonViewSet(viewsets.ViewSet, generics.RetrieveAPIView):
     queryset = Lesson.objects.prefetch_related('tags').filter(active=True)
     serializer_class = serializers.LessonDetailsSerializer
@@ -48,6 +50,7 @@ class LessonViewSet(viewsets.ViewSet, generics.RetrieveAPIView):
             return paginator.get_paginated_response(serializer.data)
 
         return Response(serializers.CommentSerializer(comments, many=True).data)
+
 
 class UserViewSet(viewsets.ViewSet, generics.CreateAPIView):
     queryset = User.objects.filter(is_active=True)
