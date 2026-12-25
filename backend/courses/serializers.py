@@ -40,10 +40,21 @@ class LessonDetailsSerializer(LessonSerializer):
 
         return data
 
-class UserSerializer(serializers.ModelSerializer):
+class SimpleUserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ['id', 'first_name', 'last_name', 'username', 'password', 'avatar']
+        fields = ['first_name', 'last_name', 'avatar']
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if instance.avatar:
+            data['avatar'] = instance.avatar.url
+        return data
+
+class UserSerializer(SimpleUserSerializer):
+    class Meta:
+        model = SimpleUserSerializer.Meta.model
+        fields = SimpleUserSerializer.Meta.fields + ['id', 'username', 'password']
         extra_kwargs = {
             'password': {
                 'write_only': True

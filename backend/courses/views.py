@@ -40,6 +40,13 @@ class LessonViewSet(viewsets.ViewSet, generics.RetrieveAPIView):
     def get_comments(self, request, pk):
         comments = self.get_object().comment_set.select_related('user').filter(active=True)
 
+        paginator = paginators.CommentPaginator()
+        page = paginator.paginate_queryset(comments, request)
+        
+        if page is not None:
+            serializer = serializers.CommentSerializer(page, many=True)
+            return paginator.get_paginated_response(serializer.data)
+
         return Response(serializers.CommentSerializer(comments, many=True).data)
 
 class UserViewSet(viewsets.ViewSet, generics.CreateAPIView):
@@ -47,6 +54,12 @@ class UserViewSet(viewsets.ViewSet, generics.CreateAPIView):
     serializer_class = serializers.UserSerializer
     parser_classes = [parsers.MultiPartParser]
 
-    @action(methods=['get'], url_path='current-user', detail=False, permission_classes = [permissions.IsAuthenticated]) 
+    @action(methods=['get', 'patch'], url_path='current-user', detail=False, permission_classes = [permissions.IsAuthenticated]) 
     def get_current_user(self, request):
-        return Response(serializers.UserSerializer(request.user).data)
+        user = request.user
+        if request.method.__eq__('PATCH'):
+            s = serializers.SimpleUserSerializer(user, data=request.data)
+            s.is_valid(raise_exception=True)
+            user = s.save()
+            
+        return Response(serializers.UserSerializer(user).data)
