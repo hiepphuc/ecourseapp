@@ -1,4 +1,4 @@
-from rest_framework import viewsets, generics, parsers, permissions
+from rest_framework import viewsets, generics, parsers, permissions, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from courses.models import Category, Course, Lesson, User
@@ -37,9 +37,26 @@ class CourseViewSet(viewsets.ViewSet, generics.ListAPIView):
 class LessonViewSet(viewsets.ViewSet, generics.RetrieveAPIView):
     queryset = Lesson.objects.prefetch_related('tags').filter(active=True)
     serializer_class = serializers.LessonDetailsSerializer
+    
+    def get_permissions(self):
+        if self.action in ['get_comments'] and self.request.method.__eq__('POST'):
+            return [permissions.IsAuthenticated()]
 
-    @action(methods=['get'], url_path='comments', detail=True)
+        return [permissions.AllowAny()]
+
+    @action(methods=['get', 'post'], url_path='comments', detail=True)
     def get_comments(self, request, pk):
+        if request.method.__eq__('POST'):
+            s = serializers.CommentSerializer(data={
+                'content': request.data.get('content'),
+                'user': request.user.pk,
+                'lesson': pk
+            })
+            s.is_valid(raise_exception=True)
+            c = s.save()
+
+            return Response(serializers.CommentSerializer(c).data, status=status.HTTP_201_CREATED)
+
         comments = self.get_object().comment_set.select_related('user').filter(active=True)
 
         paginator = paginators.CommentPaginator()

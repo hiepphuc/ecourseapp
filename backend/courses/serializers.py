@@ -61,12 +61,6 @@ class UserSerializer(SimpleUserSerializer):
             }
         }
 
-    def to_representation(self, instance):
-        data = super().to_representation(instance)
-        if instance.avatar:
-            data['avatar'] = instance.avatar.url
-        return data
-
     def create(self, validated_data):
         u = User(**validated_data)
         u.set_password(u.password)
@@ -77,7 +71,12 @@ class UserSerializer(SimpleUserSerializer):
 class CommentSerializer(serializers.ModelSerializer):
     class Meta:
         model = Comment
-        fields = ['id', 'content', 'created_date', 'user']
+        fields = ['id', 'content', 'created_date', 'user', 'lesson']
+        extra_kwargs = {
+            'lesson': {
+                'write_only': True
+            }
+        }
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
