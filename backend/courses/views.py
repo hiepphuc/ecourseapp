@@ -1,7 +1,7 @@
-from rest_framework import viewsets, generics
+from rest_framework import viewsets, generics, parsers
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from courses.models import Category, Course, Lesson
+from courses.models import Category, Course, Lesson, User
 from courses import serializers, paginators
 
 class CategoryViewSet(viewsets.ViewSet, generics.ListAPIView):
@@ -42,3 +42,7 @@ class LessonViewSet(viewsets.ViewSet, generics.RetrieveAPIView):
 
         return Response(serializers.CommentSerializer(comments, many=True).data)
 
+class UserViewSet(viewsets.ViewSet, generics.CreateAPIView):
+    queryset = User.objects.filter(is_active=True)
+    serializer_class = serializers.UserSerializer
+    parser_classes = [parsers.MultiPartParser]

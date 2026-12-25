@@ -41,14 +41,29 @@ class LessonDetailsSerializer(LessonSerializer):
         return data
 
 class UserSerializer(serializers.ModelSerializer):
-
     class Meta:
         model = User
-        fields = ['id', 'first_name', 'last_name','username']
+        fields = ['id', 'first_name', 'last_name', 'username', 'password', 'avatar']
+        extra_kwargs = {
+            'password': {
+                'write_only': True
+            }
+        }
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if instance.avatar:
+            data['avatar'] = instance.avatar.url
+        return data
+
+    def create(self, validated_data):
+        u = User(**validated_data)
+        u.set_password(u.password)
+        u.save()
+
+        return u
 
 class CommentSerializer(serializers.ModelSerializer):
-    user = UserSerializer(read_only=True)
-
     class Meta:
         model = Comment
         fields = ['id', 'content', 'created_date', 'user']
