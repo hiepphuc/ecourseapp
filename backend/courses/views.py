@@ -1,4 +1,4 @@
-from rest_framework import viewsets, generics, parsers
+from rest_framework import viewsets, generics, parsers, permissions
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from courses.models import Category, Course, Lesson, User
@@ -46,3 +46,7 @@ class UserViewSet(viewsets.ViewSet, generics.CreateAPIView):
     queryset = User.objects.filter(is_active=True)
     serializer_class = serializers.UserSerializer
     parser_classes = [parsers.MultiPartParser]
+
+    @action(methods=['get'], url_path='current-user', detail=False, permission_classes = [permissions.IsAuthenticated]) 
+    def get_current_user(self, request):
+        return Response(serializers.UserSerializer(request.user).data)

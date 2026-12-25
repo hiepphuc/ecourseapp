@@ -40,7 +40,8 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'courses.apps.CoursesConfig',
     'rest_framework',
-    'drf_yasg'
+    'drf_yasg',
+    'oauth2_provider'
 ]
 
 AUTH_USER_MODEL = 'courses.User'
@@ -73,6 +74,13 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = 'config.wsgi.application'
+
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': (
+        'oauth2_provider.contrib.rest_framework.OAuth2Authentication',
+    )
+}
+
 
 
 # Database
@@ -136,3 +144,6 @@ MAILERS = {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
 }
+
+CLIENT_ID = 'QQg3FLVPY0JGOzTS9febZFz94bzA9kh5rt0Xc0RT'
+CLIENT_SECRET = 'Ip4NHrp9APwO6d833csyGLQxGruusqnL3XcIgHTgf3cCpJ3jeUi8zlQVpUjr6AlmMpryr0rcKdUCiY190eboU0JNSrkkoTkNimzQyBpmwXmvQ24f6zs3OnFE5OG3APF6'
