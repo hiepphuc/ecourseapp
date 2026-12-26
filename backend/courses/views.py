@@ -1,7 +1,7 @@
 from rest_framework import viewsets, generics, parsers, permissions, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from courses.models import Category, Course, Lesson, User, Comment
+from courses.models import Category, Course, Lesson, User, Comment, Like
 from courses import serializers, paginators, perms
 
 class CategoryViewSet(viewsets.ViewSet, generics.ListAPIView):
@@ -39,7 +39,7 @@ class LessonViewSet(viewsets.ViewSet, generics.RetrieveAPIView):
     serializer_class = serializers.LessonDetailsSerializer
     
     def get_permissions(self):
-        if self.action in ['get_comments'] and self.request.method.__eq__('POST'):
+        if self.action in ['get_comments', 'like'] and self.request.method.__eq__('POST'):
             return [permissions.IsAuthenticated()]
 
         return [permissions.AllowAny()]
@@ -67,6 +67,16 @@ class LessonViewSet(viewsets.ViewSet, generics.RetrieveAPIView):
             return paginator.get_paginated_response(serializer.data)
 
         return Response(serializers.CommentSerializer(comments, many=True).data)
+
+    @action(methods=['post'], url_path='like', detail=True)
+    def like(self, request, pk):
+        like, created = Like.objects.get_or_create(lesson_id=pk, user_id=request.user.pk)
+        if not created:
+            like.active = not like.active
+            like.save()
+
+        return Response(serializers.LessonDetailsSerializer(self.get_object(), context={'request': request}).data, status=status.HTTP_200_OK)
+
 
 
 class UserViewSet(viewsets.ViewSet, generics.CreateAPIView):
