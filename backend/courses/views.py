@@ -1,8 +1,8 @@
 from rest_framework import viewsets, generics, parsers, permissions, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from courses.models import Category, Course, Lesson, User
-from courses import serializers, paginators
+from courses.models import Category, Course, Lesson, User, Comment
+from courses import serializers, paginators, perms
 
 class CategoryViewSet(viewsets.ViewSet, generics.ListAPIView):
     queryset = Category.objects.filter(active=True)
@@ -83,3 +83,10 @@ class UserViewSet(viewsets.ViewSet, generics.CreateAPIView):
             user = s.save()
             
         return Response(serializers.UserSerializer(user).data)
+
+
+class CommentViewSet(viewsets.ViewSet, generics.DestroyAPIView):
+    queryset = Comment.objects.filter(active=True)
+    serializer_class = serializers.CommentSerializer
+    permission_classes = [perms.CommentOwner]
+    
